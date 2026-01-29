@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JLPT N3 Kanji Pro Flashcards</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #e74c3c;
+            --success: #27ae60;
+            --bg: #f4f7f6;
+            --card-front: #ffffff;
+            --card-back: #fdfdfd;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            width: 100%;
+            height: 8px;
+            background: #dfe6e9;
+            position: fixed;
+            top: 0;
+            z-index: 100;
+        }
+        #progress-bar {
+            height: 100%;
+            width: 0%;
+            background: var(--accent);
+            transition: width 0.3s ease;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 500px;
+            margin-top: 50px;
+            text-align: center;
+        }
+
+       /* Flashcard Styles - Reduced Height */
+.flashcard-wrapper {
+    perspective: 1000px;
+    width: 100%;
+    height: 380px; /* Reduced from 500px */
+    margin: 15px 0;
+    cursor: pointer;
+}
+
+/* Kanji Display - Scaled Down */
+.kanji-main { 
+    font-size: 80px; /* Reduced from 110px */
+    margin: auto; 
+    color: var(--primary); 
+    font-weight: bold; 
+}
+
+/* Meaning Title - Scaled Down */
+.meaning-title { 
+    font-size: 22px; /* Reduced from 28px */
+    color: var(--accent); 
+    font-weight: bold; 
+    margin-bottom: 5px; 
+}
+
+/* Mobile Responsiveness */
+@media (max-width: 400px) {
+    .flashcard-wrapper {
+        height: 320px;
+    }
+    .kanji-main {
+        font-size: 65px;
+    }
+}
+
+        .flashcard {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        .flashcard.flipped { transform: rotateY(180deg); }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            box-sizing: border-box;
+            background: var(--card-front);
+            overflow-y: auto;
+        }
+
+        .card-back {
+            transform: rotateY(180deg);
+            background: var(--card-back);
+            border: 2px solid var(--accent);
+            text-align: left;
+        }
+
+        /* Card Content */
+        .kanji-main { font-size: 110px; margin: auto; color: var(--primary); font-weight: bold; }
+        .meaning-title { font-size: 28px; color: var(--accent); font-weight: bold; margin-bottom: 5px; }
+        .readings { font-size: 16px; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #eee; }
+        
+        .vocab-list { font-size: 14px; line-height: 1.6; }
+        .vocab-item { margin-bottom: 8px; border-left: 3px solid var(--accent); padding-left: 10px; }
+        .vocab-jp { font-weight: bold; color: #333; }
+        .vocab-en { color: #666; font-style: italic; }
+
+        /* Controls */
+        .controls { display: flex; gap: 10px; justify-content: center; margin-top: 10px; }
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-nav { background: var(--primary); color: white; }
+        .btn-learn { background: var(--success); color: white; }
+        button:hover { opacity: 0.9; transform: translateY(-2px); }
+
+        .counter { margin-top: 15px; color: #7f8c8d; font-size: 14px; }
+        .instructions { font-size: 12px; color: #bdc3c7; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="progress-container">
+    <div id="progress-bar"></div>
+</div>
+
+<div class="container">
+    <h1 style="color: var(--primary); margin-bottom: 5px;">JLPT N3 Kanji</h1>
+    <div class="instructions">Tap card to flip • "Got It" removes card from deck</div>
+
+    <div class="flashcard-wrapper" onclick="flipCard()">
+        <div class="flashcard" id="card">
+            <div class="card-face">
+                <div class="kanji-main" id="kanji-display">...</div>
+            </div>
+            <div class="card-face card-back">
+                <div class="meaning-title" id="meaning-display">Meaning</div>
+                <div class="readings">
+                    <strong>ON:</strong> <span id="on-display"></span><br>
+                    <strong>KUN:</strong> <span id="kun-display"></span>
+                </div>
+                <div class="vocab-list" id="vocab-display">
+                    </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn-nav" onclick="prevCard()">Previous</button>
+        <button class="btn-learn" onclick="markLearned()">Got It!</button>
+        <button class="btn-nav" onclick="nextCard()">Next</button>
+    </div>
+
+    <div class="counter" id="counter">Card 1 / 1</div>
+</div>
+
+<script>
+    // Extensive N3 Kanji Dataset
+    // Format: { k: kanji, m: meaning, on: onyomi, kun: kunyomi, v: [ {w: word, r: reading, e: english}, ... ] }
+    let kanjiData = [
+        {k: "政", m: "Politics/Government", on: "セイ, ショウ", kun: "まつりごと", v: [
+            {w: "政治", r: "せいじ", e: "politics"},
+            {w: "政府", r: "せいふ", e: "government"},
+            {w: "政策", r: "せいさく", e: "policy"},
+            {w: "行政", r: "ぎょうせい", e: "administration"},
+            {w: "政党", r: "せいとう", e: "political party"}
+        ]},
+        {k: "議", m: "Deliberation/Debate", on: "ギ", kun: "-", v: [
+            {w: "会議", r: "かいぎ", e: "meeting"},
+            {w: "議論", r: "ぎろん", e: "discussion/argument"},
+            {w: "議員", r: "ぎいん", e: "diet member"},
+            {w: "不思議", r: "ふしぎ", e: "strange/mystery"},
+            {w: "提議", r: "ていぎ", e: "proposal"}
+        ]},
+        {k: "民", m: "People/Nation", on: "ミン", kun: "たみ", v: [
+            {w: "国民", r: "こくみん", e: "national/citizen"},
+            {w: "市民", r: "しみん", e: "citizen"},
+            {w: "民主主義", r: "みんしゅしゅぎ", e: "democracy"},
+            {w: "住民", r: "じゅうみん", e: "resident"},
+            {w: "民間", r: "みんかん", e: "private sector"}
+        ]},
+        {k: "連", m: "Connect/Accompany", on: "レン", kun: "つら.なる", v: [
+            {w: "連絡", r: "れんらく", e: "contact"},
+            {w: "連休", r: "れんきゅう", e: "consecutive holidays"},
+            {w: "連れて行く", r: "つれていく", e: "to take someone"},
+            {w: "関連", r: "かんれん", e: "relation/connection"},
+            {w: "連続", r: "れんぞく", e: "continuity"}
+        ]},
+        {k: "対", m: "Opposite/Versus", on: "タイ, ツイ", kun: "-", v: [
+            {w: "反対", r: "はんたい", e: "opposition"},
+            {w: "対象", r: "たいしょう", e: "target/object"},
+            {w: "対応", r: "たいおう", e: "correspondence"},
+            {w: "対立", r: "たいりつ", e: "confrontation"},
+            {w: "対して", r: "たいして", e: "towards/against"}
+        ]},
+        {k: "部", m: "Section/Part", on: "ブ", kun: "-", v: [
+            {w: "全部", r: "ぜんぶ", e: "all"},
+            {w: "部屋", r: "へや", e: "room"},
+            {w: "部長", r: "ぶちょう", e: "department head"},
+            {w: "部分", r: "ぶぶん", e: "part/portion"},
+            {w: "学部", r: "がくぶ", e: "academic faculty"}
+        ]},
+        {k: "定", m: "Decide/Fix", on: "テイ, ジョウ", kun: "さだ.める", v: [
+            {w: "予定", r: "よてい", e: "schedule/plan"},
+            {w: "決定", r: "けってい", e: "decision"},
+            {w: "定休日", r: "ていきゅうび", e: "fixed holiday"},
+            {w: "定員", r: "ていいん", e: "capacity"},
+            {w: "安定", r: "あんてい", e: "stability"}
+        ]},
+        {k: "実", m: "Reality/Fruit", on: "ジツ", kun: "み", v: [
+            {w: "現実", r: "げんじつ", e: "reality"},
+            {w: "実は", r: "じつは", e: "as a matter of fact"},
+            {w: "実験", r: "じっけん", e: "experiment"},
+            {w: "実行", r: "じっこう", e: "execution/practice"},
+            {w: "実力", r: "じつりょく", e: "real ability"}
+        ]},
+        {k: "決", m: "Decide/Settle", on: "ケツ", kun: "き.める", v: [
+            {w: "決める", r: "きめる", e: "to decide"},
+            {w: "解決", r: "かいけつ", e: "solution"},
+            {w: "決して", r: "けっして", e: "never"},
+            {w: "決心", r: "けっしん", e: "determination"},
+            {w: "決議", r: "けつぎ", e: "resolution"}
+        ]},
+        {k: "調", m: "Tune/Investigate", on: "チョウ", kun: "しら.べる", v: [
+            {w: "調べる", r: "しらべる", e: "to investigate"},
+            {w: "体調", r: "たいちょう", e: "physical condition"},
+            {w: "調整", r: "ちょうせい", e: "adjustment"},
+            {w: "調査", r: "ちょうさ", e: "survey/research"},
+            {w: "強調", r: "きょうちょう", e: "emphasis"}
+        ]},
+        {k: "政", m: "Politics/Government", on: "セイ, ショウ", kun: "まつりごと", v: [
+            {w: "政治", r: "せいじ", e: "politics"},
+            {w: "政府", r: "せいふ", e: "government"},
+            {w: "政策", r: "せいさく", e: "policy"},
+            {w: "行政", r: "ぎょうせい", e: "administration"},
+            {w: "政党", r: "せいとう", e: "political party"}
+        ]},
+        {k: "試", m: "Test/Try", on: "シ", kun: "こころ.みる, ため.す", v: [
+            {w: "試験", r: "しけん", e: "exam"},
+            {w: "試合", r: "しあい", e: "match/competition"},
+            {w: "試みる", r: "こころみる", e: "to try/attempt"},
+            {w: "実験", r: "じっけん", e: "experiment"},
+            {w: "試用", r: "しよう", e: "trial use"}
+        ]},
+        {k: "究", m: "Research/Study", on: "キュウ", kun: "きわ.める", v: [
+            {w: "研究", r: "けんきゅう", e: "research"},
+            {w: "究明", r: "きゅうめい", e: "investigation"},
+            {w: "探究", r: "たんきゅう", e: "exploration"},
+            {w: "研究者", r: "けんきゅうしゃ", e: "researcher"},
+            {w: "究極", r: "きゅうきょく", e: "ultimate"}
+        ]},
+        {k: "達", m: "Reach/Attain", on: "タツ, ダ", kun: "たち, いた.る", v: [
+            {w: "達成", r: "たっせい", e: "achievement"},
+            {w: "友達", r: "ともだち", e: "friend"},
+            {w: "到達", r: "とうたつ", e: "arrival"},
+            {w: "発達", r: "はったつ", e: "development"},
+            {w: "達人", r: "たつじん", e: "expert/master"}
+        ]},
+        {k: "報", m: "Report/Information", on: "ホウ", kun: "むく.いる", v: [
+            {w: "新聞報道", r: "しんぶんほうどう", e: "news report"},
+            {w: "報告", r: "ほうこく", e: "report"},
+            {w: "情報", r: "じょうほう", e: "information"},
+            {w: "報酬", r: "ほうしゅう", e: "reward/compensation"},
+            {w: "報道", r: "ほうどう", e: "news coverage"}
+        ]},
+        {k: "約", m: "Promise/Approximately", on: "ヤク", kun: "つづ.まる, つづ.める", v: [
+            {w: "約束", r: "やくそく", e: "promise"},
+            {w: "予約", r: "よやく", e: "reservation"},
+            {w: "約一時間", r: "やくいちじかん", e: "about one hour"},
+            {w: "概約", r: "がいやく", e: "summary"},
+            {w: "契約", r: "けいやく", e: "contract"}
+        ]},
+        {k: "治", m: "Govern/Heal", on: "ジ, チ", kun: "おさ.める, なお.る, なお.す", v: [
+            {w: "政治", r: "せいじ", e: "politics"},
+            {w: "治療", r: "ちりょう", e: "medical treatment"},
+            {w: "治安", r: "ちあん", e: "public safety"},
+            {w: "治す", r: "なおす", e: "to heal/fix"},
+            {w: "治る", r: "なおる", e: "to recover/heal"}
+        ]},
+        {k: "状", m: "Form/Condition", on: "ジョウ", kun: "すがた", v: [
+            {w: "状況", r: "じょうきょう", e: "situation"},
+            {w: "書状", r: "しょじょう", e: "letter"},
+            {w: "状態", r: "じょうたい", e: "condition/state"},
+            {w: "証状", r: "しょうじょう", e: "certificate"},
+            {w: "状況証拠", r: "じょうきょうしょうこ", e: "circumstantial evidence"}
+        ]},
+        {k: "感", m: "Feeling/Sense", on: "カン", kun: "かん.じる", v: [
+            {w: "感情", r: "かんじょう", e: "emotion/feeling"},
+            {w: "感覚", r: "かんかく", e: "sense/perception"},
+            {w: "感謝", r: "かんしゃ", e: "gratitude"},
+            {w: "感動", r: "かんどう", e: "being moved/emotional"},
+            {w: "違和感", r: "いわかん", e: "discomfort/awkward feeling"}
+        ]},
+        {k: "供", m: "Offer/Companion", on: "キョウ, ク", kun: "とも", v: [
+            {w: "供給", r: "きょうきゅう", e: "supply/provision"},
+            {w: "子供", r: "こども", e: "child"},
+            {w: "供述", r: "きょうじゅつ", e: "testimony"},
+            {w: "同行", r: "どうこう", e: "going together/companionship"},
+            {w: "供物", r: "くもつ", e: "offering/sacrifice"}
+        ]},
+        {k: "必", m: "Certain/Necessary", on: "ヒツ", kun: "かなら.ず", v: [
+            {w: "必ず", r: "かならず", e: "certainly/without fail"},
+            {w: "必死", r: "ひっし", e: "desperate/inevitable"},
+            {w: "必需品", r: "ひつじゅひん", e: "necessity/essential item"},
+            {w: "必然", r: "ひつぜん", e: "inevitability"},
+            {w: "必修", r: "ひっしゅう", e: "required course"}
+        ]},
+        {k: "健", m: "Healthy/Strong", on: "ケン", kun: "すこ.やか", v: [
+            {w: "健康", r: "けんこう", e: "health"},
+            {w: "健全", r: "けんぜん", e: "sound/wholesome"},
+            {w: "保健", r: "ほけん", e: "healthcare/public health"},
+            {w: "健在", r: "けんざい", e: "still in good health"},
+            {w: "運動健", r: "うんどうけん", e: "physical fitness"}
+        ]},
+        {k: "以", m: "By/Through", on: "イ", kun: "もっ.て", v: [
+            {w: "以上", r: "いじょう", e: "more than/above"},
+            {w: "以下", r: "いか", e: "less than/below"},
+            {w: "以来", r: "いらい", e: "since/ henceforth"},
+            {w: "以内", r: "いない", e: "within/inside"},
+            {w: "以外", r: "いがい", e: "except/besides"}
+        ]},
+        {k: "経", m: "Pass/Manage", on: "ケイ, キョウ", kun: "へ.る", v: [
+            {w: "経済", r: "けいざい", e: "economy"},
+            {w: "経験", r: "けいけん", e: "experience"},
+            {w: "経過", r: "けいか", e: "progress/passage"},
+            {w: "経営", r: "けいえい", e: "management/business administration"},
+            {w: "神経", r: "しんけい", e: "nerve/sensitivity"}
+        ]},
+        {k: "転", m: "Turn/Change", on: "テン", kun: "ころ.がる, ころ.げる, まろ.ぶ", v: [
+            {w: "転職", r: "てんしょく", e: "change of job"},
+            {w: "回転", r: "かいてん", e: "rotation"},
+            {w: "転ぶ", r: "ころぶ", e: "to fall/roll over"},
+            {w: "転送", r: "てんそう", e: "forwarding/transmission"},
+            {w: "転校", r: "てんこう", e: "changing schools"}
+        ]},
+        {k: "望", m: "Hope/Wish", on: "ボウ, モウ", kun: "のぞ.む", v: [
+            {w: "希望", r: "きぼう", e: "hope/wish"},
+            {w: "望遠鏡", r: "ぼうえんきょう", e: "telescope"},
+            {w: "展望", r: "てんぼう", e: "view/outlook"},
+            {w: "望む", r: "のぞむ", e: "to desire/to wish"},
+            {w: "失望", r: "しつぼう", e: "disappointment"}
+        ]},
+        {k: "料", m: "Fee/Material", on: "リョウ", kun: "", v: [
+            {w: "材料", r: "ざいりょう", e: "material/ingredient"},
+            {w: "料金", r: "りょうきん", e: "fee/charge"},
+            {w: "教材", r: "きょうざい", e: "teaching material"},
+            {w: "手数料", r: "てすうりょう", e: "handling fee"},
+            {w: "情報料", r: "じょうほうりょう", e: "information fee"}
+        ]},
+        {k: "資", m: "Resources/Capital", on: "シ", kun: "", v: [
+            {w: "資本", r: "しほん", e: "capital/assets"},
+            {w: "資源", r: "しげん", e: "resources"},
+            {w: "資料", r: "しりょう", e: "materials/data"},
+            {w: "投資", r: "とうし", e: "investment"},
+            {w: "資金", r: "しきん", e: "funds/capital"}
+        ]},
+        {k: "考", m: "Think/Consider", on: "コウ", kun: "かんが.える", v: [
+            {w: "考える", r: "かんがえる", e: "to think/consider"},
+            {w: "考慮", r: "こうりょ", e: "consideration"},
+            {w: "参考", r: "さんこう", e: "reference"},
+            {w: "考古学", r: "こうこがく", e: "archaeology"},
+            {w: "考案", r: "こうあん", e: "plan/devise"}
+        ]},
+        {k: "算", m: "Calculate", on: "サン", kun: "そろ.える", v: [
+            {w: "計算", r: "けいさん", e: "calculation"},
+            {w: "算数", r: "さんすう", e: "arithmetic"},
+            {w: "予算", r: "よさん", e: "budget"},
+            {w: "算出", r: "さんしゅつ", e: "computation"},
+            {w: "暗算", r: "あんざん", e: "mental calculation"}
+        ]},
+        {k: "業", m: "Business/Work", on: "ギョウ, ゴウ", kun: "わざ", v: [
+            {w: "産業", r: "さんぎょう", e: "industry"},
+            {w: "学業", r: "がくぎょう", e: "studies/academics"},
+            {w: "業務", r: "ぎょうむ", e: "business/work duties"},
+            {w: "職業", r: "しょくぎょう", e: "occupation/profession"},
+            {w: "工業", r: "こうぎょう", e: "manufacturing/industry"}
+        ]},
+        {k: "界", m: "World/Boundary", on: "カイ", kun: "", v: [
+            {w: "世界", r: "せかい", e: "world"},
+            {w: "界隈", r: "かいわい", e: "neighborhood/area"},
+            {w: "界面", r: "かいめん", e: "interface/surface"},
+            {w: "業界", r: "ぎょうかい", e: "industry/business world"},
+            {w: "境界", r: "きょうかい", e: "boundary"}
+        ]},
+        {k: "治", m: "Govern/Heal", on: "ジ, チ", kun: "おさ.める, なお.る, なお.す", v: [
+            {w: "政治", r: "せいじ", e: "politics"},
+            {w: "治療", r: "ちりょう", e: "medical treatment"},
+            {w: "治安", r: "ちあん", e: "public safety"},
+            {w: "治す", r: "なおす", e: "to heal/fix"},
+            {w: "治る", r: "なおる", e: "to recover/heal"}
+        ]},
+        {k: "法", m: "Law/Method", on: "ホウ", kun: "のり", v: [
+            {w: "法律", r: "ほうりつ", e: "law"},
+            {w: "方法", r: "ほうほう", e: "method/way"},
+            {w: "合法", r: "ごうほう", e: "legal"},
+            {w: "違法", r: "いほう", e: "illegal"},
+            {w: "法則", r: "ほうそく", e: "rule/law (of nature)"}
+        ]},
+        {k: "変", m: "Change/Strange", on: "ヘン", kun: "か.わる, か.える, へん", v: [
+            {w: "変化", r: "へんか", e: "change/transformation"},
+            {w: "変更", r: "へんこう", e: "modification/change"},
+            {w: "変わる", r: "かわる", e: "to change"},
+            {w: "変える", r: "かえる", e: "to alter/change"},
+            {w: "異変", r: "いへん", e: "unusual occurrence"}
+        ]},
+        {k: "進", m: "Advance/Proceed", on: "シン", kun: "すす.む, すすめ.る", v: [
+            {w: "進歩", r: "しんぽ", e: "progress"},
+            {w: "進学", r: "しんがく", e: "going on to higher education"},
+            {w: "前進", r: "ぜんしん", e: "advance/moving forward"},
+            {w: "進める", r: "すすめる", e: "to advance/promote"},
+            {w: "進む", r: "すすむ", e: "to progress/go forward"}
+        ]},
+        {k: "都", m: "Capital/Metropolis", on: "ト, ツ", kun: "みやこ", v: [
+            {w: "東京都", r: "とうきょうと", e: "Tokyo Metropolis"},
+            {w: "都会", r: "とかい", e: "city/urban area"},
+            {w: "都合", r: "つごう", e: "convenience/circumstances"},
+            {w: "首都", r: "しゅと", e: "capital city"},
+            {w: "都心", r: "としん", e: "city center/downtown"}
+        ]},
+        {k: "住", m: "Live/Reside", on: "ジュウ", kun: "す.む, す.まう", v: [
+            {w: "住む", r: "すむ", e: "to live/reside"},
+            {w: "住所", r: "じゅうしょ", e: "address"},
+            {w: "住民", r: "じゅうみん", e: "residents"},
+            {w: "住宅", r: "じゅうたく", e: "housing"},
+            {w: "移住", r: "いじゅう", e: "migration/moving residence"}
+        ]},
+        {k: "取", m: "Take/Fetch", on: "シュ", kun: "と.る", v: [
+            {w: "取得", r: "しゅとく", e: "acquisition"},
+            {w: "取引", r: "とりひき", e: "transaction/deal"},
+            {w: "取る", r: "とる", e: "to take"},
+            {w: "取り消す", r: "とりけす", e: "to cancel"},
+            {w: "受け取る", r: "うけとる", e: "to receive/accept"}
+        ]},
+        {k: "用", m: "Use/Task", on: "ヨウ", kun: "もち.いる", v: [
+            {w: "使用", r: "しよう", e: "use/employment"},
+            {w: "利用", r: "りよう", e: "utilization/use"},
+            {w: "用事", r: "ようじ", e: "task/errand"},
+            {w: "用意", r: "ようい", e: "preparation"},
+            {w: "用途", r: "ようと", e: "purpose/use"}
+        ]},
+        {k: "料", m: "Fee/Material", on: "リョウ", kun: "", v: [
+            {w: "材料", r: "ざいりょう", e: "material/ingredient"},
+            {w: "料金", r: "りょうきん", e: "fee/charge"},
+            {w: "教材", r: "きょうざい", e: "teaching material"},
+            {w: "手数料", r: "てすうりょう", e: "handling fee"},
+            {w: "情報料", r: "じょうほうりょう", e: "information fee"}
+        ]},
+        {k: "考", m: "Think/Consider", on: "コウ", kun: "かんが.える", v: [
+            {w: "考える", r: "かんがえる", e: "to think/consider"},
+            {w: "考慮", r: "こうりょ", e: "consideration"},
+            {w: "参考", r: "さんこう", e: "reference"},
+            {w: "考古学", r: "こうこがく", e: "archaeology"},
+            {w: "考案", r: "こうあん", e: "plan/devise"}
+        ]},
+        {k: "知", m: "Know", on: "チ, ジ", kun: "し.る", v: [
+            {w: "知識", r: "ちしき", e: "knowledge"},
+            {w: "通知", r: "つうち", e: "notice/notification"},
+            {w: "知る", r: "しる", e: "to know"},
+            {w: "知人", r: "ちじん", e: "acquaintance"},
+            {w: "認知", r: "にんち", e: "recognition/awareness"}
+        ]},
+        {k: "進", m: "Advance/Proceed", on: "シン", kun: "すす.む, すすめ.る", v: [
+            {w: "進歩", r: "しんぽ", e: "progress"},
+            {w: "進学", r: "しんがく", e: "going on to higher education"},
+            {w: "前進", r: "ぜんしん", e: "advance/moving forward"},
+            {w: "進める", r: "すすめる", e: "to advance/promote"},
+            {w: "進む", r: "すすむ", e: "to progress/go forward"}
+        ]},
+        {k: "理", m: "Reason/Logic", on: "リ", kun: "", v: [
+            {w: "理科", r: "りか", e: "science"},
+            {w: "理由", r: "りゆう", e: "reason"},
+            {w: "理解", r: "りかい", e: "understanding"},
+            {w: "理想", r: "りそう", e: "ideal"},
+            {w: "物理", r: "ぶつり", e: "physics"}
+        ]},
+        {k: "化", m: "Change/Transform", on: "カ, ケ", kun: "ば.ける, か.わる", v: [
+            {w: "文化", r: "ぶんか", e: "culture"},
+            {w: "変化", r: "へんか", e: "change/transformation"},
+            {w: "化学", r: "かがく", e: "chemistry"},
+            {w: "進化", r: "しんか", e: "evolution"},
+            {w: "化ける", r: "ばける", e: "to transform/disguise"}
+        ]},
+        {k: "作", m: "Make/Create", on: "サク, サ", kun: "つく.る", v: [
+            {w: "作品", r: "さくひん", e: "work/art piece"},
+            {w: "作る", r: "つくる", e: "to make/create"},
+            {w: "作業", r: "さぎょう", e: "work/operation"},
+            {w: "作文", r: "さくぶん", e: "composition/essay"},
+            {w: "制作", r: "せいさく", e: "production/creation"}
+        ]},
+        {k: "歌", m: "Sing/Song", on: "カ", kun: "うた, うた.う", v: [
+            {w: "歌手", r: "かしゅ", e: "singer"},
+            {w: "歌う", r: "うたう", e: "to sing"},
+            {w: "歌詞", r: "かし", e: "lyrics"},
+            {w: "国歌", r: "こっか", e: "national anthem"},
+            {w: "唱歌", r: "しょうか", e: "chant/song"}
+        ]},
+        {k: "書", m: "Write/Book", on: "ショ", kun: "か.く", v: [
+            {w: "書く", r: "かく", e: "to write"},
+            {w: "図書館", r: "としょかん", e: "library"},
+            {w: "書類", r: "しょるい", e: "document"},
+            {w: "小説を書く", r: "しょうせつをかく", e: "to write a novel"},
+            {w: "辞書", r: "じしょ", e: "dictionary"}
+        ]},
+        {k: "聞", m: "Hear/Ask", on: "ブン, モン", kun: "き.く, き.こえる", v: [
+            {w: "聞く", r: "きく", e: "to listen/ask"},
+            {w: "新聞", r: "しんぶん", e: "newspaper"},
+            {w: "聞こえる", r: "きこえる", e: "to be heard"},
+            {w: "聞き取り", r: "ききとり", e: "listening comprehension"},
+            {w: "聞き手", r: "ききて", e: "listener"}
+        ]},
+        {k: "話", m: "Talk/Speak", on: "ワ", kun: "はな.す, はなし", v: [
+            {w: "話す", r: "はなす", e: "to speak/talk"},
+            {w: "電話", r: "でんわ", e: "telephone"},
+            {w: "会話", r: "かいわ", e: "conversation"},
+            {w: "物語", r: "ものがたり", e: "story/narrative"},
+            
+        ]},
+        {k: "読", m: "Read", on: "ドク, トク, トウ", kun: "よ.む", v: [
+            {w: "読む", r: "よむ", e: "to read"},
+            {w: "読書", r: "どくしょ", e: "reading books"},
+            {w: "読者", r: "どくしゃ", e: "reader"},
+            {w: "音読", r: "おんどく", e: "reading aloud"},
+            {w: "講読", r: "こうどく", e: "lecture reading/study"}
+        ]},
+        {k: "食", m: "Eat/Food", on: "ショク, ジキ", kun: "た.べる, く.う, は.む", v: [
+            {w: "食べる", r: "たべる", e: "to eat"},
+            {w: "食事", r: "しょくじ", e: "meal"},
+            {w: "食品", r: "しょくひん", e: "food products"},
+            {w: "飲食", r: "いんしょく", e: "eating and drinking"},
+            {w: "食堂", r: "しょくどう", e: "cafeteria/dining hall"}
+        ]},
+        {k: "飲", m: "Drink", on: "イン", kun: "の.む", v: [
+            {w: "飲む", r: "のむ", e: "to drink"},
+            {w: "飲料", r: "いんりょう", e: "beverage"},
+            {w: "飲酒", r: "いんしゅ", e: "drinking alcohol"},
+            {w: "飲食", r: "いんしょく", e: "eating and drinking"},
+            {w: "飲み物", r: "のみもの", e: "drink/beverage"}
+        ]},
+        {k: "買", m: "Buy", on: "バイ", kun: "か.う", v: [
+            {w: "買う", r: "かう", e: "to buy"},
+            {w: "購入", r: "こうにゅう", e: "purchase"},
+            {w: "売買", r: "ばいばい", e: "trade/buy and sell"},
+            {w: "買い物", r: "かいもの", e: "shopping"},
+            {w: "買収", r: "ばいしゅう", e: "acquisition/bribery"}
+        ]},
+        {k: "売", m: "Sell", on: "バイ", kun: "う.る", v: [
+            {w: "売る", r: "うる", e: "to sell"},
+            {w: "販売", r: "はんばい", e: "sale/distribution"},
+            {w: "売買", r: "ばいばい", e: "trade/buy and sell"},
+            {w: "売店", r: "ばいてん", e: "shop/stall"},
+            {w: "売上", r: "うりあげ", e: "sales/revenue"}
+        ]},
+        {k: "買", m: "Buy", on: "バイ", kun: "か.う", v: [
+            {w: "買う", r: "かう", e: "to buy"},
+            {w: "購入", r: "こうにゅう", e: "purchase"},
+            {w: "買い物", r: "かいもの", e: "shopping"},
+            {w: "買収", r: "ばいしゅう", e: "acquisition/bribery"},
+            {w: "売買", r: "ばいばい", e: "trade/buy and sell"}
+        ]},
+        {k: "持", m: "Hold/Carry", on: "ジ, チ", kun: "も.つ, も.てる", v: [
+            {w: "持つ", r: "もつ", e: "to hold/carry"},
+            {w: "持続", r: "じぞく", e: "continuation/sustain"},
+            {w: "所持", r: "しょじ", e: "possession/holding"},
+            {w: "保持", r: "ほじ", e: "maintenance/keeping"},
+            {w: "持参", r: "じさん", e: "bringing/taking along"}
+        ]},
+        {k: "作", m: "Make/Create", on: "サク, サ", kun: "つく.る", v: [
+            {w: "作る", r: "つくる", e: "to make/create"},
+            {w: "作品", r: "さくひん", e: "work/art piece"},
+            {w: "作業", r: "さぎょう", e: "work/operation"},
+            {w: "作文", r: "さくぶん", e: "composition/essay"},
+            {w: "制作", r: "せいさく", e: "production/creation"}
+        ]},
+        {k: "立", m: "Stand/Rise", on: "リツ, リュウ", kun: "た.つ, た.てる", v: [
+            {w: "立つ", r: "たつ", e: "to stand"},
+            {w: "独立", r: "どくりつ", e: "independence"},
+            {w: "立場", r: "たちば", e: "position/standpoint"},
+            {w: "国立", r: "こくりつ", e: "national/public (institution)"},
+            {w: "設立", r: "せつりつ", e: "establishment/founding"}
+        ]},
+        {k: "休", m: "Rest/Take a break", on: "キュウ", kun: "やす.む, やす.まる, やす.める", v: [
+            {w: "休む", r: "やすむ", e: "to rest/take a break"},
+            {w: "休日", r: "きゅうじつ", e: "holiday"},
+            {w: "休憩", r: "きゅうけい", e: "rest/break"},
+            {w: "休学", r: "きゅうがく", e: "temporary absence from school"},
+            {w: "休養", r: "きゅうよう", e: "rest/recovery"}
+        ]},
+        {k: "動", m: "Move", on: "ドウ", kun: "うご.く, うご.かす", v: [
+            {w: "動く", r: "うごく", e: "to move"},
+            {w: "運動", r: "うんどう", e: "exercise/movement"},
+            {w: "自動", r: "じどう", e: "automatic"},
+            {w: "活動", r: "かつどう", e: "activity"},
+            {w: "動力", r: "どうりょく", e: "power/energy"}
+        ]},
+        {k: "歩", m: "Walk/Step", on: "ホ, ブ, フ", kun: "ある.く, あゆ.む", v: [
+            {w: "歩く", r: "あるく", e: "to walk"},
+            {w: "散歩", r: "さんぽ", e: "walk/stroll"},
+            {w: "徒歩", r: "とほ", e: "on foot"},
+            {w: "歩道", r: "ほどう", e: "sidewalk"},
+            {w: "歩行", r: "ほこう", e: "walking/pedestrian movement"}
+        ]},
+        {k: "走", m: "Run", on: "ソウ", kun: "はし.る", v: [
+            {w: "走る", r: "はしる", e: "to run"},
+            {w: "競走", r: "きょうそう", e: "race/competition"},
+            {w: "走行", r: "そうこう", e: "travel/drive (vehicle)"},
+            {w: "疾走", r: "しっそう", e: "sprint/dash"},
+            {w: "走者", r: "そうしゃ", e: "runner"}
+        ]},
+        {k: "待", m: "Wait", on: "タイ", kun: "ま.つ", v: [
+            {w: "待つ", r: "まつ", e: "to wait"},
+            {w: "期待", r: "きたい", e: "expectation"},
+            {w: "待合室", r: "まちあいしつ", e: "waiting room"},
+            {w: "招待", r: "しょうたい", e: "invitation"},
+            {w: "待望", r: "たいぼう", e: "long-awaited"}
+        ]},
+        {k: "使", m: "Use/Send", on: "シ", kun: "つか.う, つか.える", v: [
+            {w: "使う", r: "つかう", e: "to use"},
+            {w: "使用", r: "しよう", e: "use/employment"},
+            {w: "使者", r: "ししゃ", e: "messenger"},
+            {w: "使い方", r: "つかいかた", e: "way of using"},
+            {w: "使命", r: "しめい", e: "mission/duty"}
+        ]},
+        {k: "買", m: "Buy", on: "バイ", kun: "か.う", v: [
+            {w: "買う", r: "かう", e: "to buy"},
+            {w: "購入", r: "こうにゅう", e: "purchase"},
+            {w: "買い物", r: "かいもの", e: "shopping"},
+            {w: "買収", r: "ばいしゅう", e: "acquisition/bribery"},
+            {w: "売買", r: "ばいばい", e: "trade/buy and sell"}
+        ]},
+        {k: "開", m: "Open", on: "カイ", kun: "ひら.く, あ.く, あ.ける", v: [
+            {w: "開く", r: "ひらく", e: "to open"},
+            {w: "開店", r: "かいてん", e: "opening of a store"},
+            {w: "開始", r: "かいし", e: "begin/start"},
+            {w: "開発", r: "かいはつ", e: "development"},
+            {w: "開放", r: "かいほう", e: "release/opening"}
+        ]},
+        {k: "閉", m: "Close", on: "ヘイ", kun: "し.める, と.じる, し.まる", v: [
+            {w: "閉める", r: "しめる", e: "to close (something)"},
+            {w: "閉まる", r: "しまる", e: "to be closed"},
+            {w: "閉会", r: "へいかい", e: "closing of a meeting"},
+            {w: "閉店", r: "へいてん", e: "closing of a store"},
+            {w: "閉鎖", r: "へいさ", e: "closure/shutdown"}
+        ]},
+        {k: "言", m: "Say/Word", on: "ゲン, ゴン", kun: "い.う, こと", v: [
+            {w: "言う", r: "いう", e: "to say"},
+            {w: "言葉", r: "ことば", e: "word/language"},
+            {w: "発言", r: "はつげん", e: "remark/speech"},
+            {w: "言語", r: "げんご", e: "language"},
+            {w: "言論", r: "げんろん", e: "speech/opinion"}
+        ]},
+        {k: "話", m: "Talk/Speak", on: "ワ", kun: "はな.す, はなし", v: [
+            {w: "話す", r: "はなす", e: "to speak/talk"},
+            {w: "会話", r: "かいわ", e: "conversation"},
+            {w: "物語", r: "ものがたり", e: "story/narrative"},
+            {w: "相談", r: "そうだん", e: "consultation/advice"},
+            {w: "伝話", r: "でんわ", e: "phone conversation"}
+        ]},
+        {k: "読", m: "Read", on: "ドク, トク, トウ", kun: "よ.む", v: [
+            {w: "読む", r: "よむ", e: "to read"},
+            {w: "読書", r: "どくしょ", e: "reading books"},
+            {w: "読者", r: "どくしゃ", e: "reader"},
+            {w: "音読", r: "おんどく", e: "reading aloud"},
+            {w: "講読", r: "こうどく", e: "lecture reading/study"}
+        ]},
+        {k: "聞", m: "Hear/Ask", on: "ブン, モン", kun: "き.く, き.こえる", v: [
+            {w: "聞く", r: "きく", e: "to listen/ask"},
+            {w: "新聞", r: "しんぶん", e: "newspaper"},
+            {w: "聞こえる", r: "きこえる", e: "to be heard"},
+            {w: "聞き取り", r: "ききとり", e: "listening comprehension"},
+            {w: "聞き手", r: "ききて", e: "listener"}
+        ]},
+        {k: "体", m: "Body/Form", on: "タイ, テイ", kun: "からだ", v: [
+                {w: "体", r: "からだ", e: "body"},
+                {w: "体育", r: "たいいく", e: "physical education"},
+                {w: "体力", r: "たいりょく", e: "physical strength"},
+                {w: "体温", r: "たいおん", e: "body temperature"},
+                {w: "体験", r: "たいけん", e: "experience"}
+            ]},
+            {k: "頭", m: "Head", on: "トウ, ズ, ト", kun: "あたま, かしら", v: [
+                {w: "頭", r: "あたま", e: "head"},
+                {w: "頭痛", r: "ずつう", e: "headache"},
+                {w: "先頭", r: "せんとう", e: "forefront/lead"},
+                {w: "頭脳", r: "ずのう", e: "brain/intellect"},
+                {w: "頭金", r: "あたまきん", e: "down payment"}
+            ]},
+            {k: "顔", m: "Face", on: "ガン", kun: "かお", v: [
+                {w: "顔", r: "かお", e: "face"},
+                {w: "笑顔", r: "えがお", e: "smiling face"},
+                {w: "顔色", r: "かおいろ", e: "complexion"},
+                {w: "顔合わせ", r: "かおあわせ", e: "meeting each other"},
+                {w: "面顔", r: "めんがお", e: "facial expression"}
+            ]},
+            {k: "手", m: "Hand", on: "シュ, ズ", kun: "て, た-", v: [
+                {w: "手", r: "て", e: "hand"},
+                {w: "手紙", r: "てがみ", e: "letter"},
+                {w: "手伝う", r: "てつだう", e: "to help/assist"},
+                {w: "手段", r: "しゅだん", e: "means/method"},
+                {w: "選手", r: "せんしゅ", e: "athlete/player"}
+            ]},
+            {k: "足", m: "Leg/Foot/Sufficient", on: "ソク", kun: "あし, た.りる, た.る, た.す", v: [
+                {w: "足", r: "あし", e: "leg/foot"},
+                {w: "徒歩", r: "とほ", e: "on foot"},
+                {w: "不足", r: "ふそく", e: "insufficiency/lack"},
+                {w: "足りる", r: "たりる", e: "to be sufficient"},
+                {w: "足す", r: "たす", e: "to add"}
+            ]},
+            {k: "目", m: "Eye/Item", on: "モク, ボク", kun: "め, ま-", v: [
+                {w: "目", r: "め", e: "eye"},
+                {w: "目的", r: "もくてき", e: "purpose/goal"},
+                {w: "目標", r: "もくひょう", e: "target/aim"},
+                {w: "注目", r: "ちゅうもく", e: "attention/noticing"},
+                {w: "目次", r: "もくじ", e: "table of contents"}
+            ]},
+            {k: "耳", m: "Ear", on: "ジ", kun: "みみ", v: [
+                {w: "耳", r: "みみ", e: "ear"},
+                {w: "耳鼻科", r: "じびか", e: "ENT department"},
+                {w: "耳鳴り", r: "みみなり", e: "ringing in the ears"},
+                {w: "耳打ち", r: "みみうち", e: "whispering"},
+                {w: "片耳", r: "かたみみ", e: "one ear"}
+            ]},
+            {k: "口", m: "Mouth/Opening", on: "コウ, ク", kun: "くち", v: [
+                {w: "口", r: "くち", e: "mouth"},
+                {w: "入口", r: "いりぐち", e: "entrance"},
+                {w: "出口", r: "でぐち", e: "exit"},
+                {w: "人口", r: "じんこう", e: "population"},
+                {w: "口論", r: "こうろん", e: "argument/dispute"}
+            ]},
+            {k: "心", m: "Heart/Mind", on: "シン", kun: "こころ", v: [
+                {w: "心", r: "こころ", e: "heart/mind"},
+                {w: "安心", r: "あんしん", e: "relief/peace of mind"},
+                {w: "中心", r: "ちゅうしん", e: "center/core"},
+                {w: "心配", r: "しんぱい", e: "worry/anxiety"},
+                {w: "精神", r: "せいしん", e: "spirit/mind"}
+            ]},
+            {k: "力", m: "Power/Strength", on: "リョク, リキ, リイ", kun: "ちから", v: [
+                {w: "力", r: "ちから", e: "power/strength"},
+                {w: "努力", r: "どりょく", e: "effort"},
+                {w: "実力", r: "じつりょく", e: "ability/real capability"},
+                {w: "体力", r: "たいりょく", e: "physical strength"},
+                {w: "能力", r: "のうりょく", e: "ability/competence"}
+            ]},
+            {k: "雨", m: "Rain", on: "ウ", kun: "あめ, あま-", v: [
+                {w: "雨", r: "あめ", e: "rain"},
+                {w: "雨天", r: "うてん", e: "rainy weather"},
+                {w: "大雨", r: "おおあめ", e: "heavy rain"},
+                {w: "雨具", r: "あまぐ", e: "rain gear"},
+                {w: "梅雨", r: "つゆ", e: "rainy season"}
+            ]},
+            {k: "天", m: "Sky/Heaven", on: "テン", kun: "あまつ, あめ", v: [
+                {w: "天気", r: "てんき", e: "weather"},
+                {w: "天然", r: "てんねん", e: "natural"},
+                {w: "天国", r: "てんごく", e: "heaven"},
+                {w: "天才", r: "てんさい", e: "genius"},
+                {w: "天空", r: "てんくう", e: "sky/heavens"}
+            ]},
+            {k: "海", m: "Sea/Ocean", on: "カイ", kun: "うみ", v: [
+                {w: "海", r: "うみ", e: "sea/ocean"},
+                {w: "海外", r: "かいがい", e: "overseas"},
+                {w: "海岸", r: "かいがん", e: "coast/beach"},
+                {w: "海水", r: "かいすい", e: "seawater"},
+                {w: "海洋", r: "かいよう", e: "ocean/marine"}
+            ]},
+            {k: "山", m: "Mountain", on: "サン, セン", kun: "やま", v: [
+                {w: "山", r: "やま", e: "mountain"},
+                {w: "火山", r: "かざん", e: "volcano"},
+                {w: "登山", r: "とざん", e: "mountain climbing"},
+                {w: "山脈", r: "さんみゃく", e: "mountain range"},
+                {w: "山頂", r: "さんちょう", e: "mountain peak"}
+            ]},
+            {k: "川", m: "River", on: "セン", kun: "かわ", v: [
+                {w: "川", r: "かわ", e: "river"},
+                {w: "河川", r: "かせん", e: "rivers"},
+                {w: "川沿い", r: "かわぞい", e: "along the river"},
+                {w: "小川", r: "おがわ", e: "stream/creek"},
+                {w: "川辺", r: "かわべ", e: "riverside"}
+            ]},
+            {k: "土", m: "Earth/Soil", on: "ド, ト", kun: "つち", v: [
+                {w: "土", r: "つち", e: "soil/earth"},
+                {w: "土地", r: "とち", e: "land/plot"},
+                {w: "土曜日", r: "どようび", e: "Saturday"},
+                {w: "土木", r: "どぼく", e: "civil engineering"},
+                {w: "土産", r: "みやげ", e: "souvenir"}
+            ]},
+            {k: "日", m: "Day/Sun", on: "ニチ, ジツ", kun: "ひ, -び, -か", v: [
+            {w: "日", r: "ひ", e: "day/sun"},
+            {w: "日本", r: "にほん", e: "Japan"},
+            {w: "毎日", r: "まいにち", e: "every day"},
+            {w: "休日", r: "きゅうじつ", e: "holiday"},
+            {w: "誕生日", r: "たんじょうび", e: "birthday"}
+        ]},
+        {k: "月", m: "Month/Moon", on: "ゲツ, ガツ", kun: "つき", v: [
+            {w: "月", r: "つき", e: "moon/month"},
+            {w: "一月", r: "いちがつ", e: "January"},
+            {w: "今月", r: "こんげつ", e: "this month"},
+            {w: "月曜日", r: "げつようび", e: "Monday"},
+            {w: "満月", r: "まんげつ", e: "full moon"}
+        ]},
+        {k: "火", m: "Fire", on: "カ", kun: "ひ, -び, ほ", v: [
+            {w: "火", r: "ひ", e: "fire"},
+            {w: "火山", r: "かざん", e: "volcano"},
+            {w: "火曜日", r: "かようび", e: "Tuesday"},
+            {w: "火事", r: "かじ", e: "fire (accident)"},
+            {w: "火力", r: "かりょく", e: "firepower/thermal power"}
+        ]},
+        {k: "水", m: "Water", on: "スイ", kun: "みず", v: [
+            {w: "水", r: "みず", e: "water"},
+            {w: "水曜日", r: "すいようび", e: "Wednesday"},
+            {w: "海水", r: "かいすい", e: "seawater"},
+            {w: "水道", r: "すいどう", e: "water supply/waterworks"},
+            {w: "水泳", r: "すいえい", e: "swimming"}
+        ]},
+        {k: "木", m: "Tree/Wood", on: "ボク, モク", kun: "き, こ-", v: [
+            {w: "木", r: "き", e: "tree/wood"},
+            {w: "木曜日", r: "もくようび", e: "Thursday"},
+            {w: "木材", r: "もくざい", e: "lumber/wood material"},
+            {w: "植木", r: "うえき", e: "planted tree/shrub"},
+            {w: "木陰", r: "こかげ", e: "shade of a tree"}
+        ]},
+        {k: "金", m: "Gold/Money", on: "キン, コン", kun: "かね, かな-", v: [
+            {w: "金", r: "かね", e: "money/gold"},
+            {w: "お金", r: "おかね", e: "money"},
+            {w: "金曜日", r: "きんようび", e: "Friday"},
+            {w: "現金", r: "げんきん", e: "cash"},
+            {w: "貯金", r: "ちょきん", e: "savings/deposit"}
+        ]},
+        {k: "土", m: "Earth/Soil", on: "ド, ト", kun: "つち", v: [
+            {w: "土", r: "つち", e: "earth/soil"},
+            {w: "土地", r: "とち", e: "land/plot"},
+            {w: "土曜日", r: "どようび", e: "Saturday"},
+            {w: "土産", r: "みやげ", e: "souvenir"},
+            {w: "土木", r: "どぼく", e: "civil engineering"}
+        ]},
+        {k: "今", m: "Now/Present", on: "コン, キン", kun: "いま", v: [
+            {w: "今", r: "いま", e: "now"},
+            {w: "今日", r: "きょう", e: "today"},
+            {w: "今年", r: "ことし", e: "this year"},
+            {w: "今回", r: "こんかい", e: "this time"},
+            {w: "今後", r: "こんご", e: "from now on"}
+        ]},
+        {k: "年", m: "Year", on: "ネン", kun: "とし", v: [
+            {w: "年", r: "とし", e: "year"},
+            {w: "今年", r: "ことし", e: "this year"},
+            {w: "去年", r: "きょねん", e: "last year"},
+            {w: "来年", r: "らいねん", e: "next year"},
+            {w: "年齢", r: "ねんれい", e: "age"}
+        ]},
+        {k: "時", m: "Time/Hour", on: "ジ", kun: "とき, -どき", v: [
+            {w: "時", r: "とき", e: "time/hour"},
+            {w: "時計", r: "とけい", e: "clock/watch"},
+            {w: "時間", r: "じかん", e: "time/period"},
+            {w: "時代", r: "じだい", e: "era/period"},
+            {w: "時刻", r: "じこく", e: "time/moment"}
+        ]},
+        {k: "間", m: "Interval/Between", on: "カン, ケン", kun: "あいだ, ま", v: [
+            {w: "間", r: "あいだ", e: "between/interval"},
+            {w: "時間", r: "じかん", e: "time/period"},
+            {w: "人間", r: "にんげん", e: "human being"},
+            {w: "期間", r: "きかん", e: "period/duration"},
+            {w: "間違い", r: "まちがい", e: "mistake/error"}
+        ]},
+        {k: "先", m: "Previous/Ahead", on: "セン", kun: "さき, ま.ず", v: [
+            {w: "先", r: "さき", e: "ahead/future"},
+            {w: "先生", r: "せんせい", e: "teacher"},
+            {w: "先週", r: "せんしゅう", e: "last week"},
+            {w: "先輩", r: "せんぱい", e: "senior (in school/work)"},
+            {w: "先日", r: "せんじつ", e: "the other day"}
+        ]},
+        {k: "後", m: "After/Behind", on: "ゴ, コウ", kun: "のち, うし.ろ, あと", v: [
+            {w: "後", r: "あと", e: "after/later"},
+            {w: "午後", r: "ごご", e: "afternoon"},
+            {w: "後悔", r: "こうかい", e: "regret"},
+            {w: "最後", r: "さいご", e: "last/final"},
+            {w: "後ろ", r: "うしろ", e: "behind/back"}
+        ]},
+        {k: "前", m: "Before/Front", on: "ゼン", kun: "まえ", v: [
+            {w: "前", r: "まえ", e: "front/before"},
+            {w: "前回", r: "ぜんかい", e: "last time/previous time"},
+            {w: "午前", r: "ごぜん", e: "morning/AM"},
+            {w: "前進", r: "ぜんしん", e: "advance/progress"},
+            {w: "名前", r: "なまえ", e: "name"}
+        ]},
+        {k: "毎", m: "Every", on: "マイ", kun: "", v: [
+            {w: "毎日", r: "まいにち", e: "every day"},
+            {w: "毎週", r: "まいしゅう", e: "every week"},
+            {w: "毎月", r: "まいつき", e: "every month"},
+            {w: "毎年", r: "まいとし", e: "every year"},
+            {w: "毎回", r: "まいかい", e: "every time"}
+        ]},
+        {k: "少", m: "Few/Little", on: "ショウ", kun: "すく.ない, すこ.し", v: [
+            {w: "少ない", r: "すくない", e: "few/little"},
+            {w: "少し", r: "すこし", e: "a little"},
+            {w: "少年", r: "しょうねん", e: "boy/youth"},
+            {w: "最少", r: "さいしょう", e: "minimum/least"},
+            {w: "多少", r: "たしょう", e: "more or less"}
+        ]},
+        {k: "多", m: "Many/Much", on: "タ", kun: "おお.い", v: [
+            {w: "多い", r: "おおい", e: "many/much"},
+            {w: "多数", r: "たすう", e: "majority/many"},
+            {w: "多少", r: "たしょう", e: "more or less"},
+            {w: "多様", r: "たよう", e: "variety/diverse"},
+            {w: "多分", r: "たぶん", e: "probably/maybe"}
+        ]},
+        {k: "新", m: "New", on: "シン", kun: "あたら.しい, あら-, にい-", v: [
+            {w: "新しい", r: "あたらしい", e: "new"},
+            {w: "新聞", r: "しんぶん", e: "newspaper"},
+            {w: "新年", r: "しんねん", e: "New Year"},
+            {w: "最新", r: "さいしん", e: "latest/newest"},
+            {w: "新人", r: "しんじん", e: "newcomer"}
+        ]},
+            {k: "古", m: "Old", on: "コ", kun: "ふる.い, ふる-", v: [
+                {w: "古い", r: "ふるい", e: "old"},
+                {w: "中古", r: "ちゅうこ", e: "secondhand/used"},
+                {w: "古典", r: "こてん", e: "classic/literature"},
+                {w: "古代", r: "こだい", e: "ancient times"},
+                {w: "故郷", r: "ふるさと", e: "hometown"}
+            ]},
+            {k: "長", m: "Long/Leader", on: "チョウ", kun: "なが.い", v: [
+                {w: "長い", r: "ながい", e: "long"},
+                {w: "社長", r: "しゃちょう", e: "company president"},
+                {w: "校長", r: "こうちょう", e: "principal"},
+                {w: "長所", r: "ちょうしょ", e: "strong point/merit"},
+                {w: "長期", r: "ちょうき", e: "long term"}
+            ]},
+            {k: "短", m: "Short", on: "タン", kun: "みじか.い", v: [
+                {w: "短い", r: "みじかい", e: "short"},
+                {w: "短所", r: "たんしょ", e: "weak point/shortcoming"},
+                {w: "短期", r: "たんき", e: "short term"},
+                {w: "短縮", r: "たんしゅく", e: "shortening/reduction"},
+                {w: "短編", r: "たんぺん", e: "short story"}
+            ]},
+            {k: "高", m: "Tall/Expensive/High", on: "コウ", kun: "たか.い, たか, -だか", v: [
+                {w: "高い", r: "たかい", e: "high/expensive"},
+                {w: "高校", r: "こうこう", e: "high school"},
+                {w: "高齢", r: "こうれい", e: "elderly/advanced age"},
+                {w: "高さ", r: "たかさ", e: "height"},
+                {w: "最高", r: "さいこう", e: "the best/highest"}
+            ]},
+            {k: "安", m: "Cheap/Safe", on: "アン", kun: "やす.い", v: [
+                {w: "安い", r: "やすい", e: "cheap"},
+                {w: "安全", r: "あんぜん", e: "safe"},
+                {w: "安心", r: "あんしん", e: "relief/peace of mind"},
+                {w: "安定", r: "あんてい", e: "stability"},
+                {w: "安価", r: "あんか", e: "low price"}
+            ]},
+            {k: "多", m: "Many/Much", on: "タ", kun: "おお.い", v: [
+                {w: "多い", r: "おおい", e: "many/much"},
+                {w: "多数", r: "たすう", e: "majority/many"},
+                {w: "多少", r: "たしょう", e: "more or less"},
+                {w: "多様", r: "たよう", e: "variety/diverse"},
+                {w: "多分", r: "たぶん", e: "probably/maybe"}
+            ]},
+            {k: "少", m: "Few/Little", on: "ショウ", kun: "すく.ない, すこ.し", v: [
+                {w: "少ない", r: "すくない", e: "few/little"},
+                {w: "少し", r: "すこし", e: "a little"},
+                {w: "少年", r: "しょうねん", e: "boy/youth"},
+                {w: "最少", r: "さいしょう", e: "minimum/least"},
+                {w: "多少", r: "たしょう", e: "more or less"}
+            ]},
+            {k: "新", m: "New", on: "シン", kun: "あたら.しい, あら-, にい-", v: [
+                {w: "新しい", r: "あたらしい", e: "new"},
+                {w: "新聞", r: "しんぶん", e: "newspaper"},
+                {w: "新年", r: "しんねん", e: "New Year"},
+                {w: "最新", r: "さいしん", e: "latest/newest"},
+                {w: "新人", r: "しんじん", e: "newcomer"}
+            ]},
+            {k: "古", m: "Old", on: "コ", kun: "ふる.い, ふる-", v: [
+                {w: "古い", r: "ふるい", e: "old"},
+                {w: "中古", r: "ちゅうこ", e: "secondhand/used"},
+                {w: "古典", r: "こてん", e: "classic/literature"},
+                {w: "古代", r: "こだい", e: "ancient times"},
+                {w: "故郷", r: "ふるさと", e: "hometown"}
+            ]},
+            {k: "白", m: "White", on: "ハク, ビャク", kun: "しろ, しら-, しろ.い", v: [
+                {w: "白い", r: "しろい", e: "white"},
+                {w: "白紙", r: "はくし", e: "blank paper"},
+                {w: "白鳥", r: "はくちょう", e: "swan"},
+                {w: "白夜", r: "びゃくや", e: "midnight sun"},
+                {w: "白髪", r: "しらが", e: "white/gray hair"}
+            ]},
+            {k: "黒", m: "Black", on: "コク", kun: "くろ, くろ.い", v: [
+                {w: "黒い", r: "くろい", e: "black"},
+                {w: "黒板", r: "こくばん", e: "blackboard"},
+                {w: "黒字", r: "くろじ", e: "profit (financial)"},
+                {w: "黒海", r: "こくかい", e: "Black Sea"},
+                {w: "黒幕", r: "くろまく", e: "behind-the-scenes mastermind"}
+            ]},
+            {k: "赤", m: "Red", on: "セキ, シャク", kun: "あか, あか.い, あか-", v: [
+                {w: "赤い", r: "あかい", e: "red"},
+                {w: "赤道", r: "せきどう", e: "equator"},
+                {w: "赤字", r: "あかじ", e: "deficit/loss"},
+                {w: "赤ちゃん", r: "あかちゃん", e: "baby"},
+                {w: "赤信号", r: "あかしんごう", e: "red traffic light"}
+            ]},
+            {k: "青", m: "Blue/Green", on: "セイ, ショウ", kun: "あお, あお.い", v: [
+                {w: "青い", r: "あおい", e: "blue/green"},
+                {w: "青春", r: "せいしゅん", e: "youth"},
+                {w: "青空", r: "あおぞら", e: "blue sky"},
+                {w: "青信号", r: "あおしんごう", e: "green traffic light"},
+                {w: "青物", r: "あおもの", e: "green vegetables"}
+            ]},
+            {k: "色", m: "Color", on: "ショク, シキ", kun: "いろ", v: [
+                {w: "色", r: "いろ", e: "color"},
+                {w: "有色", r: "ゆうしょく", e: "colored"},
+                {w: "赤色", r: "あかいろ", e: "red color"},
+                {w: "青色", r: "あおいろ", e: "blue color"},
+                {w: "色々", r: "いろいろ", e: "various"}
+            ]},
+            {k: "男", m: "Man/Male", on: "ダン, ナン", kun: "おとこ", v: [
+                {w: "男", r: "おとこ", e: "man"},
+                {w: "男子", r: "だんし", e: "boy/men"},
+                {w: "男性", r: "だんせい", e: "male/man"},
+                {w: "男の子", r: "おとこのこ", e: "boy"},
+                {w: "男女", r: "だんじょ", e: "men and women"}
+            ]},
+            {k: "女", m: "Woman/Female", on: "ジョ, ニョ, ニョウ", kun: "おんな, め", v: [
+                {w: "女", r: "おんな", e: "woman/female"},
+                {w: "女子", r: "じょし", e: "girl/female"},
+                {w: "女性", r: "じょせい", e: "woman/female"},
+                {w: "女の子", r: "おんなのこ", e: "girl"},
+                {w: "男女", r: "だんじょ", e: "men and women"}
+            ]},
+            {k: "子", m: "Child", on: "シ, ス", kun: "こ, -こ, ね", v: [
+            {w: "子", r: "こ", e: "child"},
+            {w: "女子", r: "じょし", e: "girl/female"},
+            {w: "子供", r: "こども", e: "child/kid"},
+            {w: "息子", r: "むすこ", e: "son"},
+            {w: "親子", r: "おやこ", e: "parent and child"}
+        ]},
+        {k: "学", m: "Study/Learn", on: "ガク", kun: "まな.ぶ", v: [
+            {w: "学ぶ", r: "まなぶ", e: "to study/learn"},
+            {w: "学校", r: "がっこう", e: "school"},
+            {w: "学生", r: "がくせい", e: "student"},
+            {w: "学者", r: "がくしゃ", e: "scholar"},
+            {w: "大学", r: "だいがく", e: "university"}
+        ]},
+        {k: "校", m: "School", on: "コウ", kun: "", v: [
+            {w: "学校", r: "がっこう", e: "school"},
+            {w: "高校", r: "こうこう", e: "high school"},
+            {w: "校長", r: "こうちょう", e: "principal"},
+            {w: "校庭", r: "こうてい", e: "schoolyard"},
+            {w: "校舎", r: "こうしゃ", e: "school building"}
+        ]},
+        {k: "先", m: "Previous/Ahead", on: "セン", kun: "さき, ま.ず", v: [
+            {w: "先", r: "さき", e: "ahead/future"},
+            {w: "先生", r: "せんせい", e: "teacher"},
+            {w: "先週", r: "せんしゅう", e: "last week"},
+            {w: "先輩", r: "せんぱい", e: "senior (in school/work)"},
+            {w: "先日", r: "せんじつ", e: "the other day"}
+        ]},
+        {k: "生", m: "Life/Raw/Birth", on: "セイ, ショウ", kun: "い.きる, う.まれる, なま", v: [
+            {w: "生きる", r: "いきる", e: "to live"},
+            {w: "生まれる", r: "うまれる", e: "to be born"},
+            {w: "学生", r: "がくせい", e: "student"},
+            {w: "生活", r: "せいかつ", e: "life/living"},
+            {w: "生徒", r: "せいと", e: "pupil/student"}
+        ]},
+        {k: "名", m: "Name/Famous", on: "メイ, ミョウ", kun: "な, -な", v: [
+            {w: "名前", r: "なまえ", e: "name"},
+            {w: "有名", r: "ゆうめい", e: "famous"},
+            {w: "名刺", r: "めいし", e: "business card"},
+            {w: "氏名", r: "しめい", e: "full name"},
+            {w: "名称", r: "めいしょう", e: "designation/name"}
+        ]},
+        {k: "時", m: "Time/Hour", on: "ジ", kun: "とき, -どき", v: [
+            {w: "時", r: "とき", e: "time/hour"},
+            {w: "時計", r: "とけい", e: "clock/watch"},
+            {w: "時間", r: "じかん", e: "time/period"},
+            {w: "時代", r: "じだい", e: "era/period"},
+            {w: "時刻", r: "じこく", e: "time/moment"}
+        ]},
+        {k: "間", m: "Interval/Between", on: "カン, ケン", kun: "あいだ, ま", v: [
+            {w: "間", r: "あいだ", e: "between/interval"},
+            {w: "時間", r: "じかん", e: "time/period"},
+            {w: "人間", r: "にんげん", e: "human being"},
+            {w: "期間", r: "きかん", e: "period/duration"},
+            {w: "間違い", r: "まちがい", e: "mistake/error"}
+        ]},
+        {k: "語", m: "Language/Word", on: "ゴ", kun: "かた.る", v: [
+            {w: "語る", r: "かたる", e: "to talk/narrate"},
+            {w: "日本語", r: "にほんご", e: "Japanese language"},
+            {w: "外国語", r: "がいこくご", e: "foreign language"},
+            {w: "語学", r: "ごがく", e: "language study"},
+            {w: "単語", r: "たんご", e: "word/vocabulary"}
+        ]},
+        {k: "文", m: "Sentence/Literature", on: "ブン, モン", kun: "ふみ, あや", v: [
+            {w: "文章", r: "ぶんしょう", e: "sentence/composition"},
+            {w: "文化", r: "ぶんか", e: "culture"},
+            {w: "文学", r: "ぶんがく", e: "literature"},
+            {w: "文法", r: "ぶんぽう", e: "grammar"},
+            {w: "文明", r: "ぶんめい", e: "civilization"}
+        ]},
+        {k: "話", m: "Talk/Speak", on: "ワ", kun: "はな.す, はなし", v: [
+            {w: "話す", r: "はなす", e: "to speak/talk"},
+            {w: "話", r: "はなし", e: "story/talk"},
+            {w: "会話", r: "かいわ", e: "conversation"},
+            {w: "電話", r: "でんわ", e: "telephone"},
+            {w: "相談", r: "そうだん", e: "consultation/discussion"}
+        ]},
+        {k: "聞", m: "Hear/Ask", on: "ブン, モン", kun: "き.く, き.こえる", v: [
+            {w: "聞く", r: "きく", e: "to hear/ask"},
+            {w: "新聞", r: "しんぶん", e: "newspaper"},
+            {w: "聞こえる", r: "きこえる", e: "can be heard"},
+            {w: "傾聴", r: "けいちょう", e: "listening attentively"},
+            {w: "聞き取り", r: "ききとり", e: "listening comprehension"}
+        ]},
+        {k: "読", m: "Read", on: "ドク, トク, トウ", kun: "よ.む", v: [
+            {w: "読む", r: "よむ", e: "to read"},
+            {w: "読書", r: "どくしょ", e: "reading books"},
+            {w: "新聞", r: "しんぶん", e: "newspaper"},
+            {w: "読み方", r: "よみかた", e: "way of reading/pronunciation"},
+            {w: "独学", r: "どくがく", e: "self-study"}
+        ]},
+        {k: "書", m: "Write/Document", on: "ショ", kun: "か.く", v: [
+            {w: "書く", r: "かく", e: "to write"},
+            {w: "図書館", r: "としょかん", e: "library"},
+            {w: "書類", r: "しょるい", e: "document/paper"},
+            {w: "著書", r: "ちょしょ", e: "book/publication"},
+            {w: "辞書", r: "じしょ", e: "dictionary"}
+        ]},
+        {k: "会", m: "Meet/Association", on: "カイ, エ", kun: "あ.う", v: [
+            {w: "会う", r: "あう", e: "to meet"},
+            {w: "会社", r: "かいしゃ", e: "company"},
+            {w: "会議", r: "かいぎ", e: "meeting/conference"},
+            {w: "会場", r: "かいじょう", e: "meeting place/venue"},
+            {w: "社会", r: "しゃかい", e: "society"}
+        ]},
+        {k: "社", m: "Company/Shrine", on: "シャ", kun: "やしろ", v: [
+            {w: "会社", r: "かいしゃ", e: "company"},
+            {w: "神社", r: "じんじゃ", e: "shrine"},
+            {w: "社会", r: "しゃかい", e: "society"},
+            {w: "社員", r: "しゃいん", e: "company employee"},
+            {w: "出版社", r: "しゅっぱんしゃ", e: "publishing company"}
+        ]},
+        {k: "仕", m: "Serve/Do", on: "シ, ジ", kun: "つか.える", v: [
+            {w: "仕事", r: "しごと", e: "work/job"},
+            {w: "仕方", r: "しかた", e: "way/method"},
+            {w: "仕上げる", r: "しあげる", e: "to finish/complete"},
+            {w: "仕組み", r: "しくみ", e: "structure/organization"},
+            {w: "仕入れ", r: "しいれ", e: "stock/supply"}
+        ]},
+        {k: "仕", m: "Serve/Do", on: "シ, ジ", kun: "つか.える", v: [
+            {w: "仕える", r: "つかえる", e: "to serve/work for"},
+            {w: "仕事", r: "しごと", e: "work/job"},
+            {w: "仕組み", r: "しくみ", e: "system/organization"},
+            {w: "仕上げる", r: "しあげる", e: "to finish/complete"},
+            {w: "仕方", r: "しかた", e: "way/method"}
+        ]},
+        {k: "方", m: "Direction/Person", on: "ホウ", kun: "かた, -かた, -がた", v: [
+            {w: "方法", r: "ほうほう", e: "method/way"},
+            {w: "方角", r: "ほうがく", e: "direction"},
+            {w: "味方", r: "みかた", e: "ally/friend"},
+            {w: "人物", r: "じんぶつ", e: "person/character"},
+            {w: "皆方", r: "みなかた", e: "everyone/everyone's direction"}
+        ]},
+
+        // Add more N3 Kanji objects here following this exact structure
+    ];
+
+    let currentList = [...kanjiData];
+    let originalCount = kanjiData.length;
+    let currentIndex = 0;
+
+    const card = document.getElementById('card');
+    const progressBar = document.getElementById('progress-bar');
+
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    function updateCard() {
+        if (currentList.length === 0) {
+            document.querySelector('.flashcard-wrapper').style.display = 'none';
+            document.querySelector('.controls').style.display = 'none';
+            document.getElementById('counter').innerHTML = "<h2>🎉 Perfect! You mastered this set.</h2>";
+            progressBar.style.width = "100%";
+            return;
+        }
+
+        const item = currentList[currentIndex];
+        document.getElementById('kanji-display').textContent = item.k;
+        document.getElementById('meaning-display').textContent = item.m;
+        document.getElementById('on-display').textContent = item.on;
+        document.getElementById('kun-display').textContent = item.kun;
+
+        // Vocab injection
+        const vocabContainer = document.getElementById('vocab-display');
+        vocabContainer.innerHTML = '<strong>Vocabulary:</strong><br>';
+        item.v.forEach(val => {
+            const div = document.createElement('div');
+            div.className = 'vocab-item';
+            div.innerHTML = `<span class="vocab-jp">${val.w}</span> (${val.r}) <br> <span class="vocab-en">${val.e}</span>`;
+            vocabContainer.appendChild(div);
+        });
+
+        // Counter & Progress
+        document.getElementById('counter').textContent = `Card ${currentIndex + 1} / ${currentList.length}`;
+        const progress = ((originalCount - currentList.length) / originalCount) * 100;
+        progressBar.style.width = progress + "%";
+        
+        card.classList.remove('flipped');
+    }
+
+    function flipCard() { card.classList.toggle('flipped'); }
+    function nextCard() { currentIndex = (currentIndex + 1) % currentList.length; updateCard(); }
+    function prevCard() { currentIndex = (currentIndex - 1 + currentList.length) % currentList.length; updateCard(); }
+    
+    function markLearned() {
+        currentList.splice(currentIndex, 1);
+        if (currentIndex >= currentList.length) currentIndex = 0;
+        updateCard();
+    }
+
+    // Init
+    shuffle(currentList);
+    updateCard();
+</script>
+
+</body>
+</html>
